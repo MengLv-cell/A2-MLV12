@@ -1,61 +1,72 @@
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
- * Main entry class for PROG2004 Assessment 2.
- * Theme‑park attraction & visitor management simulation.
- * Demonstrates Part1‑Part8 sequentially.
- * @author Meng Lv
+ * Runs the scripted demonstrations for the theme park.
  */
-public class AssignmentTwo {
+public final class AssignmentTwo {
+    private AssignmentTwo() {
+    }
+
+    /** Runs the completed parts of the park simulation. */
     public static void main(String[] args) {
-        //================= PART 1 =================
-        System.out.println("==================================================");
-        System.out.println("PART 1: Modelling the park's people");
-        System.out.println("==================================================");
+        // Part 1: Model staff and visitors.
+        demonstratePeople();
+    }
 
+    private static void demonstratePeople() {
+        System.out.println("========== PART 1 | Modelling people ==========");
 
-        //================= PART 2 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 2: Modelling the park's attractions & inspectable items");
-        System.out.println("==================================================");
+        Staff operator = new Staff("0101", "Tom Smith", 32, "Ride operator");
+        Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector", false);
+        System.out.println(operator);
+        System.out.println(inspector);
+        inspector.setOnDuty(true);
+        check("Staff duty status can change", inspector.isOnDuty());
 
+        Visitor alex = new Visitor("0201", "Alex", 28, "Sydney");
+        Visitor bri = new Visitor("0202", "Bri", 12, "Perth");
+        Visitor cameron = new Visitor("0203", "Cameron", 18, "Brisbane");
 
-        //================= PART 3 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 3: The waiting line");
-        System.out.println("==================================================");
+        List<Visitor> visitors = new ArrayList<>();
+        visitors.add(alex);
+        visitors.add(bri);
+        visitors.add(cameron);
 
+        printVisitors("Before sorting:", visitors);
+        Collections.sort(visitors);
+        printVisitors("After sorting:", visitors);
+        check("Visitors are sorted by age: 12, 18, 28",
+                visitors.get(0) == bri
+                        && visitors.get(1) == cameron
+                        && visitors.get(2) == alex);
 
-        //================= PART 4 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 4: The visit history");
-        System.out.println("==================================================");
+        Visitor anotherAlex = new Visitor("0201", "Alex", 28, "Sydney");
+        check("Separate visitor objects with the same ID represent the same person",
+                alex != anotherAlex
+                        && alex.equals(anotherAlex)
+                        && alex.hashCode() == anotherAlex.hashCode());
 
+        try {
+            new Visitor("V201", "Invalid visitor", 20, "Sydney");
+            throw new IllegalStateException("An invalid ID was accepted.");
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[PASS] Invalid visitor ID rejected: " + exception.getMessage());
+        }
+    }
 
-        //================= PART 5 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 5: Operating an attraction");
-        System.out.println("==================================================");
+    private static void printVisitors(String heading, List<Visitor> visitors) {
+        System.out.println(heading);
+        for (Visitor visitor : visitors) {
+            System.out.println("  " + visitor);
+        }
+    }
 
-
-        //================= PART 6 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 6: Managing the park");
-        System.out.println("==================================================");
-
-
-        //================= PART 7 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 7: Backing up and restoring the park");
-        System.out.println("==================================================");
-
-
-        //================= PART 8 =================
-        System.out.println("\n==================================================");
-        System.out.println("PART 8: Running the park concurrently");
-        System.out.println("==================================================");
-
-
-        System.out.println("\n========== End of A2 Simulation ==========");
+    private static void check(String description, boolean passed) {
+        if (!passed) {
+            throw new IllegalStateException("[FAIL] " + description);
+        }
+        System.out.println("[PASS] " + description);
     }
 }
