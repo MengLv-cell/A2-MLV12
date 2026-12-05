@@ -13,6 +13,9 @@ public final class AssignmentTwo {
     public static void main(String[] args) {
         // Part 1: Model staff and visitors.
         demonstratePeople();
+
+        // Part 2: Model attractions and demonstrate inspections.
+        demonstrateAttractions();
     }
 
     private static void demonstratePeople() {
@@ -22,6 +25,7 @@ public final class AssignmentTwo {
         Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector", false);
         System.out.println(operator);
         System.out.println(inspector);
+
         inspector.setOnDuty(true);
         check("Staff duty status can change", inspector.isOnDuty());
 
@@ -54,6 +58,56 @@ public final class AssignmentTwo {
         } catch (IllegalArgumentException exception) {
             System.out.println("[PASS] Invalid visitor ID rejected: " + exception.getMessage());
         }
+    }
+
+    private static void demonstrateAttractions() {
+        System.out.println("\n========== PART 2 | Attractions and inspections ==========");
+
+        Ride ride = new Ride("R01", "Sky Wheel", 4);
+        Attraction show = new Show("S01", "Light Parade", 12);
+        Toilet toilet = new Toilet("North Plaza");
+
+        Staff operator = new Staff("0101", "Tom Smith", 32, "Ride operator");
+        Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector");
+        Visitor visitor = new Visitor("0201", "Alex", 28, "Sydney");
+
+        System.out.println(ride);
+        System.out.println(show);
+        System.out.println(toilet);
+
+        ride.assignOperator(operator);
+        check("Ride has its assigned operator", ride.getOperator() == operator);
+        ride.removeOperator();
+        check("Ride operator can be removed", ride.getOperator() == null);
+        check("Show has no inspection capability", !(show instanceof Inspectable));
+
+        boolean rideInspected = inspector.performInspection(
+                ride,
+                "Safety check complete",
+                () -> check("Ride is closed during inspection", ride.isUnderInspection()));
+        check("Ride reopens and retains its inspection result",
+                rideInspected
+                        && !ride.isUnderInspection()
+                        && "Safety check complete".equals(ride.getLastInspectionResult()));
+
+        boolean toiletInspected = inspector.performInspection(
+                toilet,
+                "Facilities checked",
+                () -> check("Toilet refuses access while closed", !toilet.tryUse(visitor)));
+        check("Toilet reopens and retains its inspection result",
+                toiletInspected
+                        && toilet.tryUse(visitor)
+                        && "Facilities checked".equals(toilet.getLastInspectionResult()));
+
+        inspector.setOnDuty(false);
+        boolean secondInspection = inspector.performInspection(
+                toilet,
+                "Second check",
+                () -> {
+                    throw new IllegalStateException("Off-duty inspection should not have started.");
+                });
+        check("Off-duty staff cannot start an inspection",
+                !secondInspection && !toilet.isUnderInspection());
     }
 
     private static void printVisitors(String heading, List<Visitor> visitors) {

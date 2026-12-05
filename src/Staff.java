@@ -40,6 +40,40 @@ public final class Staff extends Person {
         this.onDuty = onDuty;
         System.out.println("[STAFF] " + getName() + " on duty: " + this.onDuty);
     }
+    /**
+     * Inspects a facility and runs a demonstration action while it is closed.
+     *
+     * @param target object to inspect
+     * @param result inspection outcome to record on completion
+     * @param duringInspection action that observes the facility while it is closed
+     * @return true if the inspection completed, or false if it could not start
+     */
+    public boolean performInspection(Inspectable target, String result,
+                                     Runnable duringInspection) {
+        if (target == null || duringInspection == null) {
+            throw new IllegalArgumentException("Inspection target and action are required.");
+        }
+        String outcome = requireText(result, "Inspection result");
+
+        if (!onDuty) {
+            System.out.println("[INSPECTION] Refused: " + getName() + " is off duty.");
+            return false;
+        }
+        if (!target.beginInspection()) {
+            return false;
+        }
+
+        System.out.println("[INSPECTION] Inspector: " + getName());
+        boolean completed = false;
+        try {
+            duringInspection.run();
+            completed = true;
+        } finally {
+            target.finishInspection(completed ? outcome : "Inspection interrupted");
+        }
+
+        return true;
+    }
 
     /** Displays the inherited details, job title and duty status. */
     @Override

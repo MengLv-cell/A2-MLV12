@@ -1,7 +1,9 @@
 /**
- * Represents a ride, such as a roller coaster or Ferris wheel.
+ * Represents a ride that can close temporarily for safety inspection.
  */
-public final class Ride extends Attraction {
+public final class Ride extends Attraction implements Inspectable {
+    private final InspectionStatus inspection = new InspectionStatus();
+
     /**
      * Creates a ride with the given capacity.
      *
@@ -11,5 +13,29 @@ public final class Ride extends Attraction {
      */
     public Ride(String id, String name, int batchCapacity) {
         super(id, name, batchCapacity);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean beginInspection() {
+        return inspection.begin(getName());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void finishInspection(String result) {
+        inspection.finish(getName(), result);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean isUnderInspection() {
+        return inspection.isUnderInspection();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String getLastInspectionResult() {
+        return inspection.getLastResult();
     }
 }
