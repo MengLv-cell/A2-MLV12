@@ -25,6 +25,9 @@ public final class AssignmentTwo {
 
         // Part 5: Operate rides and shows one cycle at a time.
         demonstrateOperatingCycles();
+
+        // Part 6: Register attractions and report park-wide attendance.
+        demonstrateParkManagement();
     }
 
     private static void demonstratePeople() {
@@ -270,6 +273,67 @@ public final class AssignmentTwo {
                         && show.getCompletedCycles() == 2
                         && show.historySnapshot().equals(List.of(second)));
         printCycleState("Show after two performances", show);
+    }
+
+    private static void demonstrateParkManagement() {
+        System.out.println("\n========== PART 6 | Park management ==========");
+
+        ThemePark park = new ThemePark();
+        Attraction ride = new Ride("R06", "Cloud Coaster", 2);
+        Attraction show = new Show("S06", "Festival Stage", 2);
+
+        boolean rideRegistered = park.register(ride);
+        boolean showRegistered = park.register(show);
+        check("The park registers both attractions in order",
+                rideRegistered && showRegistered
+                        && park.attractionsSnapshot().equals(List.of(ride, show)));
+
+        check("ID lookup returns the registered ride",
+                park.findAttraction("R06") == ride);
+
+        Attraction duplicate = new Show("R06", "Duplicate ID Test", 8);
+        boolean duplicateRegistered = park.register(duplicate);
+        check("A duplicate ID does not replace the original attraction",
+                !duplicateRegistered && park.findAttraction("R06") == ride);
+
+        check("An unknown attraction ID returns no result",
+                park.findAttraction("UNKNOWN") == null);
+
+        ride.assignOperator(new Staff("0101", "Tom Smith", 32, "Ride operator"));
+        show.assignOperator(new Staff("0103", "Jules Park", 34, "Show operator"));
+
+        Visitor alex = new Visitor("0601", "Alex", 28, "Sydney");
+        Visitor alexAtShow = new Visitor("0601", "Alex", 28, "Sydney");
+        Visitor bri = new Visitor("0602", "Bri", 12, "Perth");
+        Visitor cameron = new Visitor("0603", "Cameron", 18, "Brisbane");
+
+        // Alex rides twice and also attends the show under the same visitor ID.
+        ride.joinLine(alex);
+        ride.runCycle();
+        ride.joinLine(alex);
+        ride.runCycle();
+
+        show.joinLine(alexAtShow);
+        show.joinLine(bri);
+        show.runCycle();
+
+        // Cameron is still waiting when management takes the attendance report.
+        show.joinLine(cameron);
+        show.printWaitingLine();
+
+        park.printSeatCounts();
+        int totalSeats = park.countAllSeats();
+        int distinctVisitors = park.countDistinctVisitors();
+        System.out.println("[PARK] Total served seats: " + totalSeats);
+        System.out.println("[PARK] Distinct visitors served: " + distinctVisitors);
+
+        check("Two seats on each attraction give four service events",
+                ride.getServedCount() == 2
+                        && show.getServedCount() == 2
+                        && totalSeats == 4);
+
+        check("Repeat visits count once and waiting visitors are excluded",
+                distinctVisitors == 2 && show.waitingSnapshot().equals(List.of(cameron)));
     }
 
     private static void printCycleState(String heading, Attraction attraction) {
