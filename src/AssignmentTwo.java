@@ -22,6 +22,9 @@ public final class AssignmentTwo {
 
         // Part 4: Record, search and sort visit history.
         demonstrateVisitHistory();
+
+        // Part 5: Operate rides and shows one cycle at a time.
+        demonstrateOperatingCycles();
     }
 
     private static void demonstratePeople() {
@@ -182,6 +185,97 @@ public final class AssignmentTwo {
 
         check("Sorting leaves the original service order intact",
                 show.historySnapshot().equals(List.of(alexPerth, sam, alexDarwin, alexPerth)));
+    }
+
+    private static void demonstrateOperatingCycles() {
+        System.out.println("\n========== PART 5 | Operating cycles ==========");
+
+        Ride ride = new Ride("R05", "Twin Rapids", 2);
+        Attraction show = new Show("S05", "Bird Theatre", 3);
+        Staff rideOperator = new Staff("0101", "Tom Smith", 32, "Ride operator");
+        Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector");
+        Staff showOperator = new Staff("0103", "Jules Park", 34, "Show operator");
+
+        Visitor first = new Visitor("0501", "Riley", 25, "Perth");
+        Visitor second = new Visitor("0502", "Casey", 19, "Darwin");
+        Visitor third = new Visitor("0503", "Jordan", 34, "Hobart");
+        List<Visitor> originalLine = List.of(first, second, third);
+
+        ride.joinLine(first);
+        ride.joinLine(second);
+        ride.joinLine(third);
+        printCycleState("Ride before operation", ride);
+
+        int refusedWithoutOperator = ride.runCycle();
+        check("A ride without an operator refuses without changing its state",
+                refusedWithoutOperator == Attraction.CYCLE_REFUSED
+                        && ride.getCompletedCycles() == 0
+                        && ride.getServedCount() == 0
+                        && ride.waitingSnapshot().equals(originalLine));
+
+        ride.assignOperator(rideOperator);
+        boolean inspected = inspector.performInspection(ride, "Track checked", () -> {
+            int refusedWhileClosed = ride.runCycle();
+            check("A ride closed for inspection keeps all visitors waiting",
+                    refusedWhileClosed == Attraction.CYCLE_REFUSED
+                            && ride.getCompletedCycles() == 0
+                            && ride.getServedCount() == 0
+                            && ride.waitingSnapshot().equals(originalLine));
+        });
+        check("The ride can reopen after inspection", inspected && !ride.isUnderInspection());
+
+        int firstBatch = ride.runCycle();
+        check("The first ride cycle serves the first two visitors",
+                firstBatch == 2
+                        && ride.getCompletedCycles() == 1
+                        && ride.historySnapshot().equals(List.of(first, second))
+                        && ride.waitingSnapshot().equals(List.of(third)));
+        printCycleState("Ride after its first cycle", ride);
+
+        int secondBatch = ride.runCycle();
+        check("The second ride cycle serves the remaining visitor",
+                secondBatch == 1
+                        && ride.getCompletedCycles() == 2
+                        && ride.historySnapshot().equals(originalLine)
+                        && ride.waitingSnapshot().isEmpty());
+
+        int refusedWhenEmpty = ride.runCycle();
+        check("An empty ride queue does not add a cycle or a visit",
+                refusedWhenEmpty == Attraction.CYCLE_REFUSED
+                        && ride.getCompletedCycles() == 2
+                        && ride.getServedCount() == 3);
+        printCycleState("Ride after its second cycle and empty-queue attempt", ride);
+
+        show.joinLine(second);
+        printCycleState("Show before operation", show);
+
+        int showRefused = show.runCycle();
+        check("A show also requires an operator",
+                showRefused == Attraction.CYCLE_REFUSED
+                        && show.getCompletedCycles() == 0
+                        && show.getServedCount() == 0
+                        && show.waitingSnapshot().equals(List.of(second)));
+
+        show.assignOperator(showOperator);
+        int audience = show.runCycle();
+        check("The first performance serves its waiting visitor",
+                audience == 1
+                        && show.getCompletedCycles() == 1
+                        && show.waitingSnapshot().isEmpty()
+                        && show.historySnapshot().equals(List.of(second)));
+
+        int emptyPerformance = show.runCycle();
+        check("An empty show adds a cycle and serves zero visitors",
+                emptyPerformance == 0
+                        && show.getCompletedCycles() == 2
+                        && show.historySnapshot().equals(List.of(second)));
+        printCycleState("Show after two performances", show);
+    }
+
+    private static void printCycleState(String heading, Attraction attraction) {
+        System.out.println("\n" + heading + " | completed cycles: " + attraction.getCompletedCycles());
+        attraction.printWaitingLine();
+        attraction.printVisitHistory();
     }
 
     private static void printVisitors(String heading, List<Visitor> visitors) {

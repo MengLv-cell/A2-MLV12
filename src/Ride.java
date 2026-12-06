@@ -15,6 +15,18 @@ public final class Ride extends Attraction implements Inspectable {
         super(id, name, batchCapacity);
     }
 
+    /** Refuses to run while under inspection or when nobody is waiting. */
+    @Override
+    protected String typeSpecificRefusal() {
+        if (isUnderInspection()) {
+            return "closed for inspection";
+        }
+        if (!hasVisitorsWaiting()) {
+            return "no visitors waiting";
+        }
+        return null;
+    }
+
     /** {@inheritDoc} */
     @Override
     public boolean beginInspection() {

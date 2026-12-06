@@ -10,12 +10,16 @@ import java.util.Queue;
  * Stores an attraction's shared details, operator, waiting line and visit history.
  */
 public abstract class Attraction {
+    /** Returned when the attraction refuses to run a cycle. */
+    public static final int CYCLE_REFUSED = -1;
+
     private final String id;
     private final String name;
     private final int batchCapacity;
     private final Queue<Visitor> waitingLine = new LinkedList<>();
     private final List<Visitor> visitHistory = new ArrayList<>();
     private Staff operator;
+    private int completedCycles;
 
     /**
      * Creates an attraction with an empty waiting line and visit history.
@@ -53,6 +57,11 @@ public abstract class Attraction {
     /** Returns the maximum number of visitors per cycle. */
     public int getBatchCapacity() {
         return batchCapacity;
+    }
+
+    /** Returns the number of cycles that have completed. */
+    public int getCompletedCycles() {
+        return completedCycles;
     }
 
     /** Returns the current operator, or null if no one is assigned. */
@@ -151,6 +160,42 @@ public abstract class Attraction {
                 .thenComparing(Visitor::getHomeTown));
         printVisitors("Visit history by name and hometown:", sorted);
         return sorted;
+    }
+
+    /**
+     * Runs one cycle using the attraction's operating rules.
+     *
+     * @return the number of visitors served, or {@link #CYCLE_REFUSED} on refusal
+     */
+    public final int runCycle() {
+        if (operator == null) {
+            log("Cycle refused: no operator assigned.");
+            return CYCLE_REFUSED;
+        }
+
+        String refusal = typeSpecificRefusal();
+        if (refusal != null) {
+            log("Cycle refused: " + refusal + ".");
+            return CYCLE_REFUSED;
+        }
+
+        int admitted = Math.min(batchCapacity, waitingLine.size());
+        for (int i = 0; i < admitted; i++) {
+            Visitor visitor = takeNextVisitor();
+            recordVisit(visitor);
+        }
+
+        completedCycles++;
+        log("Cycle " + completedCycles + " completed. Visitors served: " + admitted + ".");
+        return admitted;
+    }
+
+    /** Returns a type-specific reason for refusal, or null if the cycle is allowed. */
+    protected abstract String typeSpecificRefusal();
+
+    /** Lets subclass rules check whether anyone is waiting. */
+    protected final boolean hasVisitorsWaiting() {
+        return !waitingLine.isEmpty();
     }
 
     /** Displays the attraction type, capacity and current operator. */

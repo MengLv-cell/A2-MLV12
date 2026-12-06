@@ -12,4 +12,10 @@ public final class Show extends Attraction {
     public Show(String id, String name, int batchCapacity) {
         super(id, name, batchCapacity);
     }
+
+    /** Allows a performance even when nobody is waiting. */
+    @Override
+    protected String typeSpecificRefusal() {
+        return null;
+    }
 }
