@@ -22,13 +22,25 @@ public abstract class Attraction {
     private int completedCycles;
 
     /**
-     * Creates an attraction with an empty waiting line and visit history.
+     * Creates a new attraction before its first cycle.
      *
      * @param id attraction identifier
      * @param name name displayed to visitors
      * @param batchCapacity maximum number of visitors served in one cycle
      */
     protected Attraction(String id, String name, int batchCapacity) {
+        this(id, name, batchCapacity, 0);
+    }
+
+    /**
+     * Creates an attraction with a specified starting cycle count.
+     *
+     * @param id attraction identifier
+     * @param name name displayed to visitors
+     * @param batchCapacity maximum number of visitors served in one cycle
+     * @param completedCycles number of cycles already completed
+     */
+    protected Attraction(String id, String name, int batchCapacity, int completedCycles) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("Attraction ID must not be blank.");
         }
@@ -38,10 +50,14 @@ public abstract class Attraction {
         if (batchCapacity < 1) {
             throw new IllegalArgumentException("Batch capacity must be positive.");
         }
+        if (completedCycles < 0) {
+            throw new IllegalArgumentException("Completed cycles must not be negative.");
+        }
 
         this.id = id.strip();
         this.name = name.strip();
         this.batchCapacity = batchCapacity;
+        this.completedCycles = completedCycles;
     }
 
     /** Returns the identifier used to look up this attraction. */

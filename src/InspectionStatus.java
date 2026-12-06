@@ -3,7 +3,24 @@
  */
 final class InspectionStatus {
     private boolean underInspection;
-    private String lastResult = "";
+    private String lastResult;
+
+    /** Creates an open facility with no recorded inspection. */
+    InspectionStatus() {
+        this("");
+    }
+
+    /**
+     * Creates an open facility with its last inspection result restored.
+     *
+     * @param lastResult recorded result, or an empty string if never inspected
+     */
+    InspectionStatus(String lastResult) {
+        if (lastResult == null || (!lastResult.isEmpty() && lastResult.isBlank())) {
+            throw new IllegalArgumentException("Invalid last inspection result.");
+        }
+        this.lastResult = lastResult.strip();
+    }
 
     /**
      * Closes the facility for inspection.
@@ -45,5 +62,3 @@ final class InspectionStatus {
         return lastResult;
     }
 }
-
-

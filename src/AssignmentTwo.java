@@ -1,3 +1,7 @@
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,7 +14,7 @@ public final class AssignmentTwo {
     }
 
     /** Runs the completed parts of the park simulation. */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         // Part 1: Model staff and visitors.
         demonstratePeople();
 
@@ -28,6 +32,9 @@ public final class AssignmentTwo {
 
         // Part 6: Register attractions and report park-wide attendance.
         demonstrateParkManagement();
+
+        // Part 7: Save, restore and validate a park snapshot.
+        demonstrateBackupAndRestore();
     }
 
     private static void demonstratePeople() {
@@ -334,6 +341,168 @@ public final class AssignmentTwo {
 
         check("Repeat visits count once and waiting visitors are excluded",
                 distinctVisitors == 2 && show.waitingSnapshot().equals(List.of(cameron)));
+    }
+
+    private static void demonstrateBackupAndRestore() throws IOException {
+        System.out.println("\n========== PART 7 | Backup and restore ==========");
+
+        ThemePark original = new ThemePark();
+        Ride ride = new Ride("R07", "River, Safari", 2);
+        Attraction show = new Show("S07", "Night Stage", 1);
+
+        Staff rideOperator = new Staff("0101", "Tom Smith", 32, "Ride operator");
+        Staff showOperator = new Staff("0103", "Jules Park", 34, "Show operator");
+        Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector");
+
+        ride.assignOperator(rideOperator);
+        show.assignOperator(showOperator);
+        original.register(ride);
+        original.register(show);
+
+        inspector.performInspection(ride, "Track checked",
+                () -> System.out.println("[DEMO] Checking the ride before backup."));
+
+        Visitor repeatVisitor = new Visitor("0701", "Méi, Lin", 38, "桂林");
+        Visitor alex = new Visitor("0702", "Alex", 20, "Perth");
+        Visitor lee = new Visitor("0703", "Lee", 27, "Darwin");
+
+        // Leave two visitors waiting and keep a repeat visit in the ride's history.
+        ride.joinLine(repeatVisitor);
+        ride.joinLine(alex);
+        ride.runCycle();
+        ride.joinLine(repeatVisitor);
+        ride.runCycle();
+        ride.joinLine(lee);
+        ride.joinLine(alex);
+
+        show.joinLine(alex);
+        show.runCycle();
+        show.joinLine(repeatVisitor);
+        show.joinLine(lee);
+        showOperator.setOnDuty(false);
+
+        ParkFileStore store = new ParkFileStore();
+        Path directory = Files.createTempDirectory("prog2004-park-");
+        Path cleanBackup = directory.resolve("park.tsv");
+        Path damagedBackup = directory.resolve("park-damaged.tsv");
+
+        try {
+            check("The park backup is saved", store.save(original, cleanBackup));
+
+            ThemePark restored = store.load(cleanBackup);
+            check("The restored park matches all saved fields and visitor order",
+                    sameParkSnapshot(original, restored));
+
+            // Damage a separate copy so the clean backup remains available.
+            List<String> damagedLines = Files.readAllLines(cleanBackup, StandardCharsets.UTF_8);
+            damagedLines.add(2, "QUEUE\tR07\t7999\tInvalid Age\tbad\tPerth");
+            Files.write(damagedBackup, damagedLines, StandardCharsets.UTF_8);
+
+            ThemePark recovered = store.load(damagedBackup);
+            check("A damaged line is skipped and later valid records are restored",
+                    sameParkSnapshot(original, recovered));
+
+            ThemePark missing = store.load(directory.resolve("missing.tsv"));
+            check("A missing backup is handled", missing.attractionsSnapshot().isEmpty());
+
+            ThemePark unreadable = store.load(directory);
+            check("A directory supplied as a backup file is handled",
+                    unreadable.attractionsSnapshot().isEmpty());
+
+            Path unavailableDestination = directory.resolve("missing-folder").resolve("park.tsv");
+            check("A write failure is reported", !store.save(original, unavailableDestination));
+
+            Attraction restoredRide = restored.findAttraction("R07");
+            check("The restored ride serves its saved queue and continues its cycle count",
+                    restoredRide != null
+                            && restoredRide.runCycle() == 2
+                            && restoredRide.getCompletedCycles() == 3
+                            && restoredRide.getServedCount() == 5
+                            && restoredRide.waitingSnapshot().isEmpty());
+
+            check("Running the restored ride leaves the original park unchanged",
+                    ride.getCompletedCycles() == 2
+                            && ride.getServedCount() == 3
+                            && ride.waitingSnapshot().equals(List.of(lee, alex)));
+        } finally {
+            Files.deleteIfExists(damagedBackup);
+            Files.deleteIfExists(cleanBackup);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    /**
+     * Compares the saved fields and the order of attractions, queues and histories.
+     */
+    private static boolean sameParkSnapshot(ThemePark original, ThemePark restored) {
+        List<Attraction> expected = original.attractionsSnapshot();
+        List<Attraction> actual = restored.attractionsSnapshot();
+
+        if (original == restored || expected.size() != actual.size()) {
+            return false;
+        }
+
+        for (int i = 0; i < expected.size(); i++) {
+            Attraction left = expected.get(i);
+            Attraction right = actual.get(i);
+
+            if (left == right
+                    || left.getClass() != right.getClass()
+                    || !left.getId().equals(right.getId())
+                    || !left.getName().equals(right.getName())
+                    || left.getBatchCapacity() != right.getBatchCapacity()
+                    || left.getCompletedCycles() != right.getCompletedCycles()
+                    || !sameOperatorDetails(left.getOperator(), right.getOperator())
+                    || !sameVisitorDetails(left.waitingSnapshot(), right.waitingSnapshot())
+                    || !sameVisitorDetails(left.historySnapshot(), right.historySnapshot())) {
+                return false;
+            }
+
+            if (left instanceof Ride) {
+                Ride originalRide = (Ride) left;
+                Ride restoredRide = (Ride) right;
+                if (originalRide.isUnderInspection() != restoredRide.isUnderInspection()
+                        || !originalRide.getLastInspectionResult()
+                                .equals(restoredRide.getLastInspectionResult())) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static boolean sameOperatorDetails(Staff expected, Staff actual) {
+        if (expected == null || actual == null) {
+            return expected == actual;
+        }
+
+        return expected.getId().equals(actual.getId())
+                && expected.getName().equals(actual.getName())
+                && expected.getAge() == actual.getAge()
+                && expected.getRoleTitle().equals(actual.getRoleTitle())
+                && expected.isOnDuty() == actual.isOnDuty();
+    }
+
+    private static boolean sameVisitorDetails(List<Visitor> expected, List<Visitor> actual) {
+        if (expected.size() != actual.size()) {
+            return false;
+        }
+
+        // Visitor.equals compares identity only. Recovery must also preserve the other fields.
+        for (int i = 0; i < expected.size(); i++) {
+            Visitor left = expected.get(i);
+            Visitor right = actual.get(i);
+
+            if (!left.getId().equals(right.getId())
+                    || !left.getName().equals(right.getName())
+                    || left.getAge() != right.getAge()
+                    || !left.getHomeTown().equals(right.getHomeTown())) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void printCycleState(String heading, Attraction attraction) {
