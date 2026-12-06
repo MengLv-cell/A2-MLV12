@@ -1,16 +1,21 @@
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
 
 /**
- * Stores the details and operator shared by all park attractions.
+ * Stores the shared details, operator and waiting line of an attraction.
  */
 public abstract class Attraction {
     private final String id;
     private final String name;
     private final int batchCapacity;
+    private final Queue<Visitor> waitingLine = new LinkedList<>();
     private Staff operator;
 
     /**
-     * Creates an attraction with validated details and no assigned operator.
+     * Creates an attraction with validated details, an empty line and no operator.
      *
      * @param id attraction identifier
      * @param name name displayed to visitors
@@ -47,7 +52,7 @@ public abstract class Attraction {
         return batchCapacity;
     }
 
-    /** Returns the current operator, or null if none is assigned. */
+    /** Returns the current operator, or null if no one is assigned. */
     public Staff getOperator() {
         return operator;
     }
@@ -55,19 +60,50 @@ public abstract class Attraction {
     /** Assigns a staff member to operate the attraction. */
     public void assignOperator(Staff operator) {
         this.operator = Objects.requireNonNull(operator, "Operator is required.");
-        System.out.println("[" + id + "] Operator assigned: " + operator.getName());
+        log("Operator assigned: " + operator.getName());
     }
 
     /** Removes the operator and reports who was removed. */
     public void removeOperator() {
         if (operator == null) {
-            System.out.println("[" + id + "] No operator to remove.");
+            log("No operator to remove.");
             return;
         }
 
         String previousName = operator.getName();
         operator = null;
-        System.out.println("[" + id + "] Operator removed: " + previousName);
+        log("Operator removed: " + previousName);
+    }
+
+    /** Adds a visitor to the back of the waiting line. */
+    public void joinLine(Visitor visitor) {
+        Objects.requireNonNull(visitor, "Visitor is required.");
+        waitingLine.offer(visitor);
+        log(visitor.getName() + " joined at position " + waitingLine.size() + ".");
+    }
+
+    /** Takes the first visitor, or returns null when the line is empty. */
+    public Visitor takeNextVisitor() {
+        Visitor next = waitingLine.poll();
+        if (next == null) {
+            log("Nobody is waiting.");
+        } else {
+            log("Next visitor taken from the front: " + next.getName() + ".");
+        }
+        return next;
+    }
+
+    /** Prints the line in arrival order without removing anyone. */
+    public void printWaitingLine() {
+        log("Waiting line (" + waitingLine.size() + "):");
+        for (Visitor visitor : waitingLine) {
+            System.out.println("  " + visitor);
+        }
+    }
+
+    /** Returns a copy of the line in arrival order. */
+    public List<Visitor> waitingSnapshot() {
+        return new ArrayList<>(waitingLine);
     }
 
     /** Displays the attraction type, capacity and current operator. */
@@ -77,9 +113,8 @@ public abstract class Attraction {
         return getClass().getSimpleName() + "[id=" + id + ", name=" + name
                 + ", capacity=" + batchCapacity + ", operator=" + operatorName + "]";
     }
+
+    private void log(String message) {
+        System.out.println("[" + id + "] " + message);
+    }
 }
-
-
-
-
-

@@ -16,6 +16,9 @@ public final class AssignmentTwo {
 
         // Part 2: Model attractions and demonstrate inspections.
         demonstrateAttractions();
+
+        // Part 3: Demonstrate the FIFO waiting line.
+        demonstrateWaitingLine();
     }
 
     private static void demonstratePeople() {
@@ -108,6 +111,37 @@ public final class AssignmentTwo {
                 });
         check("Off-duty staff cannot start an inspection",
                 !secondInspection && !toilet.isUnderInspection());
+    }
+
+    private static void demonstrateWaitingLine() {
+        System.out.println("\n========== PART 3 | FIFO waiting line ==========");
+
+        Attraction ride = new Ride("R03", "River Boats", 2);
+        Visitor first = new Visitor("0301", "Alex", 28, "Sydney");
+        Visitor second = new Visitor("0302", "Bri", 12, "Perth");
+        Visitor third = new Visitor("0303", "Cameron", 18, "Brisbane");
+
+        ride.joinLine(first);
+        ride.joinLine(second);
+        ride.joinLine(third);
+
+        ride.printWaitingLine();
+        check("All three visitors can queue in arrival order",
+                ride.waitingSnapshot().equals(List.of(first, second, third)));
+
+        check("The first arrival is taken first", ride.takeNextVisitor() == first);
+
+        ride.printWaitingLine();
+        check("The remaining visitors keep their arrival order",
+                ride.waitingSnapshot().equals(List.of(second, third)));
+
+        Visitor next = ride.takeNextVisitor();
+        Visitor last = ride.takeNextVisitor();
+        check("The second and third arrivals are taken in order",
+                next == second && last == third);
+
+        check("An empty line has no next visitor",
+                ride.takeNextVisitor() == null && ride.waitingSnapshot().isEmpty());
     }
 
     private static void printVisitors(String heading, List<Visitor> visitors) {
