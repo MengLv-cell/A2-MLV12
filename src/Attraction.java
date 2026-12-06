@@ -1,21 +1,24 @@
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
 
 /**
- * Stores the shared details, operator and waiting line of an attraction.
+ * Stores an attraction's shared details, operator, waiting line and visit history.
  */
 public abstract class Attraction {
     private final String id;
     private final String name;
     private final int batchCapacity;
     private final Queue<Visitor> waitingLine = new LinkedList<>();
+    private final List<Visitor> visitHistory = new ArrayList<>();
     private Staff operator;
 
     /**
-     * Creates an attraction with validated details, an empty line and no operator.
+     * Creates an attraction with an empty waiting line and visit history.
      *
      * @param id attraction identifier
      * @param name name displayed to visitors
@@ -95,15 +98,59 @@ public abstract class Attraction {
 
     /** Prints the line in arrival order without removing anyone. */
     public void printWaitingLine() {
-        log("Waiting line (" + waitingLine.size() + "):");
-        for (Visitor visitor : waitingLine) {
-            System.out.println("  " + visitor);
-        }
+        printVisitors("Waiting line (" + waitingLine.size() + "):", waitingLine);
     }
 
     /** Returns a copy of the line in arrival order. */
     public List<Visitor> waitingSnapshot() {
         return new ArrayList<>(waitingLine);
+    }
+
+    /** Appends one visit, retaining repeat visits by the same person. */
+    public void recordVisit(Visitor visitor) {
+        Objects.requireNonNull(visitor, "Visitor is required.");
+        visitHistory.add(visitor);
+        log("Recorded visit for " + visitor.getName() + " (ID " + visitor.getId() + ").");
+    }
+
+    /** Checks whether this visitor ID appears in the history and reports the result. */
+    public boolean hasServed(Visitor visitor) {
+        Objects.requireNonNull(visitor, "Visitor is required.");
+        boolean found = visitHistory.contains(visitor);
+        log("Has served visitor " + visitor.getId() + ": " + found);
+        return found;
+    }
+
+    /** Returns the number of service events, including repeat visits. */
+    public int getServedCount() {
+        return visitHistory.size();
+    }
+
+    /** Returns a copy of the history in service order. */
+    public List<Visitor> historySnapshot() {
+        return new ArrayList<>(visitHistory);
+    }
+
+    /** Prints the history in the order in which visits occurred. */
+    public void printVisitHistory() {
+        printVisitors("Visit history (" + getServedCount() + "):", visitHistory);
+    }
+
+    /** Prints and returns a history copy sorted by age. */
+    public List<Visitor> historyByAge() {
+        List<Visitor> sorted = historySnapshot();
+        Collections.sort(sorted);
+        printVisitors("Visit history by age:", sorted);
+        return sorted;
+    }
+
+    /** Prints and returns a history copy sorted by name, then hometown. */
+    public List<Visitor> historyByNameAndHomeTown() {
+        List<Visitor> sorted = historySnapshot();
+        sorted.sort(Comparator.comparing(Visitor::getName)
+                .thenComparing(Visitor::getHomeTown));
+        printVisitors("Visit history by name and hometown:", sorted);
+        return sorted;
     }
 
     /** Displays the attraction type, capacity and current operator. */
@@ -112,6 +159,13 @@ public abstract class Attraction {
         String operatorName = operator == null ? "unassigned" : operator.getName();
         return getClass().getSimpleName() + "[id=" + id + ", name=" + name
                 + ", capacity=" + batchCapacity + ", operator=" + operatorName + "]";
+    }
+
+    private void printVisitors(String heading, Iterable<Visitor> visitors) {
+        log(heading);
+        for (Visitor visitor : visitors) {
+            System.out.println("  " + visitor);
+        }
     }
 
     private void log(String message) {

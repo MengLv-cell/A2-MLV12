@@ -19,6 +19,9 @@ public final class AssignmentTwo {
 
         // Part 3: Demonstrate the FIFO waiting line.
         demonstrateWaitingLine();
+
+        // Part 4: Record, search and sort visit history.
+        demonstrateVisitHistory();
     }
 
     private static void demonstratePeople() {
@@ -144,6 +147,43 @@ public final class AssignmentTwo {
                 ride.takeNextVisitor() == null && ride.waitingSnapshot().isEmpty());
     }
 
+    private static void demonstrateVisitHistory() {
+        System.out.println("\n========== PART 4 | Visit history ==========");
+
+        Attraction show = new Show("S04", "Lantern Stage", 6);
+        Visitor alexPerth = new Visitor("0401", "Alex", 43, "Perth");
+        Visitor alexDarwin = new Visitor("0402", "Alex", 30, "Darwin");
+        Visitor sam = new Visitor("0403", "Sam", 18, "Hobart");
+
+        show.recordVisit(alexPerth);
+        show.recordVisit(sam);
+        show.recordVisit(alexDarwin);
+        show.recordVisit(alexPerth);
+
+        show.printVisitHistory();
+        check("Four visits are recorded, including the repeat visit",
+                show.getServedCount() == 4);
+
+        Visitor sameId = new Visitor("0401", "Alex", 43, "Perth");
+        check("History finds a separate visitor object with the same ID",
+                show.hasServed(sameId));
+
+        Visitor unknown = new Visitor("0499", "Alex", 43, "Perth");
+        check("Same name and age do not match a different ID",
+                !show.hasServed(unknown));
+
+        List<Visitor> byAge = show.historyByAge();
+        check("Age order is 18, 30, 43, 43",
+                byAge.equals(List.of(sam, alexDarwin, alexPerth, alexPerth)));
+
+        List<Visitor> byNameAndHomeTown = show.historyByNameAndHomeTown();
+        check("Visitors named Alex are ordered by hometown",
+                byNameAndHomeTown.equals(List.of(alexDarwin, alexPerth, alexPerth, sam)));
+
+        check("Sorting leaves the original service order intact",
+                show.historySnapshot().equals(List.of(alexPerth, sam, alexDarwin, alexPerth)));
+    }
+
     private static void printVisitors(String heading, List<Visitor> visitors) {
         System.out.println(heading);
         for (Visitor visitor : visitors) {
@@ -158,7 +198,3 @@ public final class AssignmentTwo {
         System.out.println("[PASS] " + description);
     }
 }
-
-
-
-
