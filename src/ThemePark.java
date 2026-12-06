@@ -5,12 +5,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Registers attractions and reports park-wide attendance.
+ * Registers attractions, reports attendance and coordinates concurrent operation.
  */
 public final class ThemePark {
-    // A map allows direct ID lookup and keeps reports in registration order.
+    // Registration order also makes reports and backup records predictable.
     private final Map<String, Attraction> attractions = new LinkedHashMap<>();
 
     /**
@@ -77,5 +83,69 @@ public final class ThemePark {
             distinctVisitors.addAll(attraction.historySnapshot());
         }
         return distinctVisitors.size();
+    }
+
+    /**
+     * Runs the registered attractions in parallel and waits for them to finish.
+     * The caller finishes configuring the park before starting this method.
+     * Each attraction is operated by a single worker during the session.
+     *
+     * @param attemptsPerAttraction number of cycle attempts for each attraction
+     * @return total park-wide service events, including visits before this session
+     * @throws InterruptedException if the calling thread is interrupted while waiting
+     * @throws ExecutionException if an attraction task fails
+     */
+    public int runConcurrently(int attemptsPerAttraction)
+            throws InterruptedException, ExecutionException {
+        if (attemptsPerAttraction < 1) {
+            throw new IllegalArgumentException("Each attraction needs at least one cycle attempt.");
+        }
+
+        List<Attraction> facilities = attractionsSnapshot();
+        if (facilities.isEmpty()) {
+            System.out.println("[PARK] No attractions to run. Final served seats: 0.");
+            return 0;
+        }
+
+        AtomicInteger sharedTotal = new AtomicInteger(countAllSeats());
+        List<Callable<Void>> tasks = new ArrayList<>();
+
+        for (Attraction attraction : facilities) {
+            tasks.add(() -> {
+                String worker = Thread.currentThread().getName();
+                System.out.println("[WORKER] " + attraction.getId() + " started on " + worker);
+
+                for (int attempt = 0; attempt < attemptsPerAttraction; attempt++) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedException("Attraction worker interrupted.");
+                    }
+
+                    int served = attraction.runCycle();
+                    if (served != Attraction.CYCLE_REFUSED) {
+                        int totalAtUpdate = sharedTotal.addAndGet(served);
+                        System.out.println("[WORKER] " + attraction.getId() + " on " + worker
+                                + " added " + served + "; park total at update: " + totalAtUpdate);
+                    }
+                }
+
+                System.out.println("[WORKER] " + attraction.getId() + " finished on " + worker);
+                return null;
+            });
+        }
+
+        ExecutorService workers = Executors.newFixedThreadPool(facilities.size());
+        try {
+            List<Future<Void>> results = workers.invokeAll(tasks);
+            for (Future<Void> result : results) {
+                // Report worker failures to the caller before declaring the session complete.
+                result.get();
+            }
+        } finally {
+            workers.shutdown();
+        }
+
+        int finalTotal = sharedTotal.get();
+        System.out.println("[PARK] Final served seats after all workers finish: " + finalTotal);
+        return finalTotal;
     }
 }

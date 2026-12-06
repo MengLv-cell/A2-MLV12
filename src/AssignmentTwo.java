@@ -5,16 +5,18 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 
 /**
- * Runs the scripted demonstrations for the theme park.
+ * Runs the eight scripted demonstrations for the theme park.
  */
 public final class AssignmentTwo {
     private AssignmentTwo() {
     }
 
-    /** Runs the completed parts of the park simulation. */
-    public static void main(String[] args) throws IOException {
+    /** Runs all eight parts of the park simulation. */
+    public static void main(String[] args)
+            throws IOException, InterruptedException, ExecutionException {
         // Part 1: Model staff and visitors.
         demonstratePeople();
 
@@ -35,6 +37,9 @@ public final class AssignmentTwo {
 
         // Part 7: Save, restore and validate a park snapshot.
         demonstrateBackupAndRestore();
+
+        // Part 8: Run attractions concurrently and verify the shared total.
+        demonstrateConcurrentOperation();
     }
 
     private static void demonstratePeople() {
@@ -431,6 +436,53 @@ public final class AssignmentTwo {
         }
     }
 
+    private static void demonstrateConcurrentOperation()
+            throws InterruptedException, ExecutionException {
+        System.out.println("\n========== PART 8 | Concurrent operation ==========");
+
+        ThemePark park = new ThemePark();
+        Attraction ride = new Ride("R08", "Wind Coaster", 2);
+        Attraction show = new Show("S08", "Crystal Dome", 3);
+        park.register(ride);
+        park.register(show);
+
+        ride.assignOperator(new Staff("0101", "Tom Smith", 32, "Ride operator"));
+        show.assignOperator(new Staff("0103", "Jules Park", 34, "Show operator"));
+
+        Visitor quinn = new Visitor("0801", "Quinn", 18, "Perth");
+
+        // One admission already exists when the concurrent session starts.
+        ride.joinLine(quinn);
+        int beforeSession = ride.runCycle();
+        check("One service event is already recorded before the workers start",
+                beforeSession == 1 && park.countAllSeats() == 1);
+
+        ride.joinLine(quinn);
+        ride.joinLine(new Visitor("0802", "River", 24, "Darwin"));
+        ride.joinLine(new Visitor("0803", "Taylor", 40, "Hobart"));
+
+        show.joinLine(quinn);
+        show.joinLine(new Visitor("0804", "Morgan", 30, "Sydney"));
+
+        // Each facility attempts three cycles. The park waits for both workers.
+        int finalTotal = park.runConcurrently(3);
+        park.printSeatCounts();
+
+        int historyTotal = park.countAllSeats();
+        System.out.println("[VERIFY] Expected served seats: 6, shared total: "
+                + finalTotal + ", history total: " + historyTotal);
+
+        check("The shared count and visit histories both give six service events",
+                finalTotal == 6 && historyTotal == 6);
+        check("The ride has four service events and the show has two",
+                ride.getServedCount() == 4 && show.getServedCount() == 2);
+        check("Ride refusals and empty performances are counted correctly",
+                ride.getCompletedCycles() == 3
+                        && show.getCompletedCycles() == 3
+                        && ride.waitingSnapshot().isEmpty()
+                        && show.waitingSnapshot().isEmpty());
+    }
+
     /**
      * Compares the saved fields and the order of attractions, queues and histories.
      */
@@ -489,7 +541,7 @@ public final class AssignmentTwo {
             return false;
         }
 
-        // Visitor.equals compares identity only. Recovery must also preserve the other fields.
+        // Visitor.equals compares identity only. Recovery must preserve the other fields.
         for (int i = 0; i < expected.size(); i++) {
             Visitor left = expected.get(i);
             Visitor right = actual.get(i);
