@@ -5,7 +5,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 
 /**
  * Runs the eight scripted demonstrations for the theme park.
@@ -16,7 +15,7 @@ public final class AssignmentTwo {
 
     /** Runs all eight parts of the park simulation. */
     public static void main(String[] args)
-            throws IOException, InterruptedException, ExecutionException {
+            throws IOException, InterruptedException {
         // Part 1: Model staff and visitors.
         demonstratePeople();
 
@@ -436,8 +435,7 @@ public final class AssignmentTwo {
         }
     }
 
-    private static void demonstrateConcurrentOperation()
-            throws InterruptedException, ExecutionException {
+    private static void demonstrateConcurrentOperation() throws InterruptedException {
         System.out.println("\n========== PART 8 | Concurrent operation ==========");
 
         ThemePark park = new ThemePark();

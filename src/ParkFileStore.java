@@ -2,7 +2,6 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -40,12 +39,7 @@ public final class ParkFileStore {
             }
 
             // Replace the destination only after the new snapshot has been written.
-            try {
-                Files.move(stagingFile, destination,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(stagingFile, destination, StandardCopyOption.REPLACE_EXISTING);
-            }
+            Files.move(stagingFile, destination, StandardCopyOption.REPLACE_EXISTING);
 
             System.out.println("[SAVE] Wrote " + (rows.size() - 1)
                     + " records to " + file.getFileName() + ".");

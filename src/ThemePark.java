@@ -5,12 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Registers attractions, reports attendance and coordinates concurrent operation.
@@ -93,10 +90,9 @@ public final class ThemePark {
      * @param attemptsPerAttraction number of cycle attempts for each attraction
      * @return total park-wide service events, including visits before this session
      * @throws InterruptedException if the calling thread is interrupted while waiting
-     * @throws ExecutionException if an attraction task fails
+     * @throws IllegalStateException if a worker fails or termination times out
      */
-    public int runConcurrently(int attemptsPerAttraction)
-            throws InterruptedException, ExecutionException {
+    public int runConcurrently(int attemptsPerAttraction) throws InterruptedException {
         if (attemptsPerAttraction < 1) {
             throw new IllegalArgumentException("Each attraction needs at least one cycle attempt.");
         }
@@ -107,45 +103,77 @@ public final class ThemePark {
             return 0;
         }
 
-        AtomicInteger sharedTotal = new AtomicInteger(countAllSeats());
-        List<Callable<Void>> tasks = new ArrayList<>();
-
-        for (Attraction attraction : facilities) {
-            tasks.add(() -> {
-                String worker = Thread.currentThread().getName();
-                System.out.println("[WORKER] " + attraction.getId() + " started on " + worker);
-
-                for (int attempt = 0; attempt < attemptsPerAttraction; attempt++) {
-                    if (Thread.currentThread().isInterrupted()) {
-                        throw new InterruptedException("Attraction worker interrupted.");
-                    }
-
-                    int served = attraction.runCycle();
-                    if (served != Attraction.CYCLE_REFUSED) {
-                        int totalAtUpdate = sharedTotal.addAndGet(served);
-                        System.out.println("[WORKER] " + attraction.getId() + " on " + worker
-                                + " added " + served + "; park total at update: " + totalAtUpdate);
-                    }
-                }
-
-                System.out.println("[WORKER] " + attraction.getId() + " finished on " + worker);
-                return null;
-            });
-        }
-
+        CycleRun session = new CycleRun(countAllSeats());
         ExecutorService workers = Executors.newFixedThreadPool(facilities.size());
+
         try {
-            List<Future<Void>> results = workers.invokeAll(tasks);
-            for (Future<Void> result : results) {
-                // Report worker failures to the caller before declaring the session complete.
-                result.get();
+            for (Attraction attraction : facilities) {
+                Runnable task = () -> runAttraction(attraction, attemptsPerAttraction, session);
+                workers.submit(task);
+            }
+
+            workers.shutdown();
+            if (!workers.awaitTermination(1, TimeUnit.MINUTES)) {
+                throw new IllegalStateException("Attraction workers did not finish within one minute.");
             }
         } finally {
-            workers.shutdown();
+            if (!workers.isTerminated()) {
+                workers.shutdownNow();
+            }
         }
 
-        int finalTotal = sharedTotal.get();
+        int finalTotal = session.completedTotal();
         System.out.println("[PARK] Final served seats after all workers finish: " + finalTotal);
         return finalTotal;
+    }
+
+    private void runAttraction(Attraction attraction, int attempts, CycleRun session) {
+        String worker = Thread.currentThread().getName();
+        System.out.println("[WORKER] " + attraction.getId() + " started on " + worker);
+
+        try {
+            for (int attempt = 0; attempt < attempts; attempt++) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IllegalStateException("Attraction worker interrupted.");
+                }
+
+                int served = attraction.runCycle();
+                if (served != Attraction.CYCLE_REFUSED) {
+                    int totalAtUpdate = session.addServed(served);
+                    System.out.println("[WORKER] " + attraction.getId() + " on " + worker
+                            + " added " + served + "; park total at update: " + totalAtUpdate);
+                }
+            }
+            System.out.println("[WORKER] " + attraction.getId() + " finished on " + worker);
+        } catch (RuntimeException | Error failure) {
+            session.recordFailure(attraction.getId(), failure);
+        }
+    }
+
+    private static final class CycleRun {
+        private int total;
+        private IllegalStateException workerFailure;
+
+        private CycleRun(int initialTotal) {
+            total = initialTotal;
+        }
+
+        private synchronized int addServed(int served) {
+            total += served;
+            return total;
+        }
+
+        private synchronized void recordFailure(String id, Throwable cause) {
+            if (workerFailure == null) {
+                workerFailure = new IllegalStateException("Attraction worker failed: " + id, cause);
+            }
+        }
+
+        private synchronized int completedTotal() {
+            if (workerFailure != null) {
+                throw workerFailure;
+            }
+            return total;
+        }
     }
 }
