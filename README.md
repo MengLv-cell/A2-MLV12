@@ -14,22 +14,33 @@ if ($LASTEXITCODE -eq 0) { java -cp out AssignmentTwo }
 
 ## Demonstrations
 
-1. **People** — Create staff and visitors, validate IDs, and sort visitors by age.
-2. **Inspections** — Inspect rides and toilets and check how each facility behaves while closed.
-3. **Waiting lines** — Serve visitors in arrival order using a FIFO queue.
+1. **People** — Edit and validate staff and visitor details, preserve IDs, and sort visitors by age and then ID.
+2. **Inspections** — Assign, replace, and remove an operator. Inspect rides and toilets and query their latest completed inspections.
+3. **Waiting lines** — Serve visitors in FIFO order and check that serving one attraction leaves another attraction's queue intact.
 4. **Visit history** — Record repeat visits, find visitors by ID, and sort history without changing the original service order.
 5. **Operating cycles** — Apply ride and show operating rules, serve visitors up to capacity, and update visit histories.
 6. **Park management** — Register attractions and report service events and distinct visitors.
-7. **Backup and restore** — Save park data to a UTF-8 file, restore it, and report malformed records.
+7. **Backup and restore** — Restore a ride closed for inspection, finish its inspection, and handle older or malformed backup files.
 8. **Concurrent operation** — Run attractions in parallel and verify the shared attendance count against their visit histories.
 
 ## Backup format and design
 
-Each park snapshot is saved in a single UTF-8 tab-separated values (TSV) file. I chose one file so the attractions, operator assignments, waiting queues, and visit histories can be restored together from one snapshot. The order of visitors in each queue and visit history is preserved.
+Each park snapshot is stored in a single UTF-8 tab-separated values (TSV) file.
+Using one file keeps attractions, operator assignments, waiting queues, and
+visit histories together. Queue and history order are preserved.
 
-The first line is `THEME_PARK_V1`. The remaining lines contain `RIDE`, `SHOW`, `QUEUE`, or `HISTORY` records. Each queue entry and visit record uses the attraction ID to identify where it belongs. If a record is malformed, the loader reports the line number and continues reading.
+New backups use `THEME_PARK_V2`. The program also reads `THEME_PARK_V1`.
+Both versions store `RIDE`, `SHOW`, `QUEUE`, and `HISTORY` records.
+Queue and history records identify their attraction by ID.
 
-Part 7 creates a separate damaged copy to demonstrate recovery. The program removes the temporary files when the demonstration finishes.
+A V2 backup records whether a ride is closed for inspection, who is inspecting
+it, and the latest completed inspection. A restored ride remains closed until
+its inspection is finished. A V1 ride loads open and retains its saved outcome
+when available.
+
+Part 7 demonstrates restoring an inspection in progress, finishing it after
+loading, reading a V1 backup, and recovering valid records from a damaged file.
+The demonstration removes its temporary backup files when it finishes.
 
 ## Expected output
 

@@ -41,7 +41,7 @@ public final class AssignmentTwo {
         demonstrateConcurrentOperation();
     }
 
-    private static void demonstratePeople() {
+        private static void demonstratePeople() {
         System.out.println("========== PART 1 | Modelling people ==========");
 
         Staff operator = new Staff("0101", "Tom Smith", 32, "Ride operator");
@@ -60,14 +60,18 @@ public final class AssignmentTwo {
         visitors.add(alex);
         visitors.add(bri);
         visitors.add(cameron);
-
         printVisitors("Before sorting:", visitors);
         Collections.sort(visitors);
         printVisitors("After sorting:", visitors);
         check("Visitors are sorted by age: 12, 18, 28",
-                visitors.get(0) == bri
-                        && visitors.get(1) == cameron
-                        && visitors.get(2) == alex);
+                visitors.get(0) == bri && visitors.get(1) == cameron && visitors.get(2) == alex);
+
+        Visitor dana = new Visitor("0204", "Dana", 28, "Adelaide");
+        visitors.add(0, dana);
+        Collections.sort(visitors);
+        printVisitors("After sorting with two visitors aged 28:", visitors);
+        check("Visitors of the same age are ordered by ID",
+                visitors.get(2) == alex && visitors.get(3) == dana);
 
         Visitor anotherAlex = new Visitor("0201", "Alex", 28, "Sydney");
         check("Separate visitor objects with the same ID represent the same person",
@@ -81,6 +85,37 @@ public final class AssignmentTwo {
         } catch (IllegalArgumentException exception) {
             System.out.println("[PASS] Invalid visitor ID rejected: " + exception.getMessage());
         }
+
+        inspector.setName("Amy Chen");
+        inspector.setAge(29);
+        inspector.setRoleTitle("Senior safety inspector");
+        bri.setHomeTown("Fremantle");
+        System.out.println(inspector);
+        System.out.println(bri);
+        check("Valid edits update staff and visitor details while keeping IDs",
+                "0102".equals(inspector.getId()) && "Amy Chen".equals(inspector.getName())
+                        && inspector.getAge() == 29
+                        && "Senior safety inspector".equals(inspector.getRoleTitle())
+                        && "0202".equals(bri.getId()) && "Fremantle".equals(bri.getHomeTown()));
+
+        expectInvalidEdit(() -> inspector.setName(" "), "Blank name");
+        expectInvalidEdit(() -> inspector.setAge(-1), "Negative age");
+        expectInvalidEdit(() -> inspector.setRoleTitle(" "), "Blank job title");
+        expectInvalidEdit(() -> bri.setHomeTown(null), "Missing hometown");
+        check("Rejected edits leave the previous values intact",
+                "Amy Chen".equals(inspector.getName()) && inspector.getAge() == 29
+                        && "Senior safety inspector".equals(inspector.getRoleTitle())
+                        && "Fremantle".equals(bri.getHomeTown()));
+    }
+
+    private static void expectInvalidEdit(Runnable edit, String label) {
+        try {
+            edit.run();
+        } catch (IllegalArgumentException exception) {
+            System.out.println("[PASS] " + label + " rejected: " + exception.getMessage());
+            return;
+        }
+        throw new IllegalStateException("[FAIL] Invalid edit accepted: " + label);
     }
 
     private static void demonstrateAttractions() {
@@ -100,6 +135,9 @@ public final class AssignmentTwo {
 
         ride.assignOperator(operator);
         check("Ride has its assigned operator", ride.getOperator() == operator);
+        ride.assignOperator(new Staff("0103", "Jules Park", 34, "Ride operator"));
+        check("Assigning another operator replaces the first",
+                "0103".equals(ride.getOperator().getId()));
         ride.removeOperator();
         check("Ride operator can be removed", ride.getOperator() == null);
         check("Show has no inspection capability", !(show instanceof Inspectable));
@@ -122,6 +160,11 @@ public final class AssignmentTwo {
                         && toilet.tryUse(visitor)
                         && "Facilities checked".equals(toilet.getLastInspectionResult()));
 
+        inspector.setName("Amy Chen");
+        check("Ride and toilet remember the inspector's ID and name at inspection time",
+                inspectorMatches(ride.getLastInspection(), "0102", "Amy Lee")
+                        && inspectorMatches(toilet.getLastInspection(), "0102", "Amy Lee"));
+
         inspector.setOnDuty(false);
         boolean secondInspection = inspector.performInspection(
                 toilet,
@@ -133,10 +176,16 @@ public final class AssignmentTwo {
                 !secondInspection && !toilet.isUnderInspection());
     }
 
+    private static boolean inspectorMatches(InspectionRecord record, String id, String name) {
+        return record != null && id.equals(record.getInspectorId())
+                && name.equals(record.getInspectorName());
+    }
+
     private static void demonstrateWaitingLine() {
         System.out.println("\n========== PART 3 | FIFO waiting line ==========");
 
         Attraction ride = new Ride("R03", "River Boats", 2);
+        Attraction show = new Show("S03", "Light Parade", 4);
         Visitor first = new Visitor("0301", "Alex", 28, "Sydney");
         Visitor second = new Visitor("0302", "Bri", 12, "Perth");
         Visitor third = new Visitor("0303", "Cameron", 18, "Brisbane");
@@ -144,13 +193,13 @@ public final class AssignmentTwo {
         ride.joinLine(first);
         ride.joinLine(second);
         ride.joinLine(third);
+        show.joinLine(third);
 
         ride.printWaitingLine();
         check("All three visitors can queue in arrival order",
                 ride.waitingSnapshot().equals(List.of(first, second, third)));
 
         check("The first arrival is taken first", ride.takeNextVisitor() == first);
-
         ride.printWaitingLine();
         check("The remaining visitors keep their arrival order",
                 ride.waitingSnapshot().equals(List.of(second, third)));
@@ -159,9 +208,12 @@ public final class AssignmentTwo {
         Visitor last = ride.takeNextVisitor();
         check("The second and third arrivals are taken in order",
                 next == second && last == third);
-
         check("An empty line has no next visitor",
                 ride.takeNextVisitor() == null && ride.waitingSnapshot().isEmpty());
+
+        show.printWaitingLine();
+        check("Serving the ride queue leaves the show's queue untouched",
+                show.waitingSnapshot().equals(List.of(third)));
     }
 
     private static void demonstrateVisitHistory() {
@@ -379,7 +431,6 @@ public final class AssignmentTwo {
         Visitor alex = new Visitor("0702", "Alex", 20, "Perth");
         Visitor lee = new Visitor("0703", "Lee", 27, "Darwin");
 
-        // Leave two visitors waiting and keep a repeat visit in the ride's history.
         ride.joinLine(repeatVisitor);
         ride.joinLine(alex);
         ride.runCycle();
@@ -399,15 +450,17 @@ public final class AssignmentTwo {
         Path cleanBackup = directory.resolve("park.tsv");
         Path damagedBackup = directory.resolve("park-damaged.tsv");
         Path continuedBackup = directory.resolve("park-continued.tsv");
+        Path legacyBackup = directory.resolve("park-v1.tsv");
 
         try {
+            check("A second inspection closes the ride for the backup",
+                    ride.beginInspection(inspector));
             check("The park backup is saved", store.save(original, cleanBackup));
 
             ThemePark restored = store.load(cleanBackup);
             check("The restored park matches all saved fields and visitor order",
                     sameParkSnapshot(original, restored));
 
-            // Damage a separate copy so the clean backup remains available.
             List<String> damagedLines = Files.readAllLines(cleanBackup, StandardCharsets.UTF_8);
             damagedLines.add(2, "QUEUE\tR07\t7999\tInvalid Age\tbad\tPerth");
             damagedLines.add(3, "QUEUE\tR07\t7998");
@@ -428,10 +481,27 @@ public final class AssignmentTwo {
             Path unavailableDestination = directory.resolve("missing-folder").resolve("park.tsv");
             check("A write failure is reported", !store.save(original, unavailableDestination));
 
-            Attraction restoredRide = restored.findAttraction("R07");
+            Ride restoredRide = (Ride) restored.findAttraction("R07");
+            check("The restored ride refuses service while its inspection is unfinished",
+                    restoredRide != null && restoredRide.isUnderInspection()
+                            && restoredRide.runCycle() == Attraction.CYCLE_REFUSED
+                            && restoredRide.waitingSnapshot().equals(List.of(lee, alex))
+                            && restoredRide.getCompletedCycles() == 2);
+
+            check("The backup keeps the active inspector and the preceding completed inspection",
+                    "0102".equals(restoredRide.getActiveInspectorId())
+                            && "Amy Lee".equals(restoredRide.getActiveInspectorName())
+                            && inspectorMatches(restoredRide.getLastInspection(), "0102", "Amy Lee")
+                            && "Track checked".equals(restoredRide.getLastInspectionResult()));
+
+            restoredRide.finishInspection("Brake check complete");
+            check("The restored inspection can finish independently of the original",
+                    !restoredRide.isUnderInspection() && ride.isUnderInspection()
+                            && "Brake check complete".equals(restoredRide.getLastInspectionResult())
+                            && inspectorMatches(restoredRide.getLastInspection(), "0102", "Amy Lee"));
+
             check("The restored ride serves its saved queue and continues its cycle count",
-                    restoredRide != null
-                            && restoredRide.runCycle() == 2
+                    restoredRide.runCycle() == 2
                             && restoredRide.getCompletedCycles() == 3
                             && restoredRide.getServedCount() == 5
                             && restoredRide.waitingSnapshot().isEmpty());
@@ -447,13 +517,31 @@ public final class AssignmentTwo {
             ThemePark reloaded = store.load(continuedBackup);
             check("A second restore keeps the new queue and unassigned operator",
                     sameParkSnapshot(restored, reloaded));
+
+            checkLegacyBackup(store, legacyBackup);
         } finally {
+            Files.deleteIfExists(legacyBackup);
             Files.deleteIfExists(continuedBackup);
             Files.deleteIfExists(damagedBackup);
             Files.deleteIfExists(cleanBackup);
             Files.deleteIfExists(directory);
         }
     }
+
+    private static void checkLegacyBackup(ParkFileStore store, Path legacyBackup)
+            throws IOException {
+        Files.write(legacyBackup, List.of("THEME_PARK_V1",
+                "RIDE\tR00\tClassic Ride\t2\t0\tTrack checked\t\t\t\t\t"),
+                StandardCharsets.UTF_8);
+
+        ThemePark legacyPark = store.load(legacyBackup);
+        Ride legacyRide = (Ride) legacyPark.findAttraction("R00");
+        check("A V1 backup restores as open with the old result and unknown inspector",
+                legacyRide != null && !legacyRide.isUnderInspection()
+                        && "Track checked".equals(legacyRide.getLastInspectionResult())
+                        && inspectorMatches(legacyRide.getLastInspection(), "", ""));
+    }
+
 
     private static void demonstrateConcurrentOperation() throws InterruptedException {
         System.out.println("\n========== PART 8 | Concurrent operation ==========");
@@ -531,16 +619,29 @@ public final class AssignmentTwo {
             if (left instanceof Ride) {
                 Ride originalRide = (Ride) left;
                 Ride restoredRide = (Ride) right;
+
                 if (originalRide.isUnderInspection() != restoredRide.isUnderInspection()
-                        || !originalRide.getLastInspectionResult()
-                                .equals(restoredRide.getLastInspectionResult())) {
+                        || !originalRide.getActiveInspectorId()
+                                .equals(restoredRide.getActiveInspectorId())
+                        || !originalRide.getActiveInspectorName()
+                                .equals(restoredRide.getActiveInspectorName())
+                        || !sameInspection(originalRide.getLastInspection(),
+                                restoredRide.getLastInspection())) {
                     return false;
                 }
             }
         }
-
         return true;
     }
+
+    private static boolean sameInspection(InspectionRecord expected, InspectionRecord actual) {
+        if (expected == null || actual == null) {
+            return expected == actual;
+        }
+        return expected.getResult().equals(actual.getResult())
+                && inspectorMatches(actual, expected.getInspectorId(), expected.getInspectorName());
+    }
+
 
     private static boolean sameOperatorDetails(Staff expected, Staff actual) {
         if (expected == null || actual == null) {

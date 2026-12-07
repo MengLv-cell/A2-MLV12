@@ -12,22 +12,14 @@ public final class Ride extends Attraction implements Inspectable {
      * @param batchCapacity maximum riders per cycle
      */
     public Ride(String id, String name, int batchCapacity) {
-        this(id, name, batchCapacity, 0, "");
+        this(id, name, batchCapacity, 0, new InspectionStatus());
     }
 
-    /**
-     * Recreates a ride with its backed-up cycle count and last inspection result.
-     *
-     * @param id ride identifier
-     * @param name ride name
-     * @param batchCapacity maximum riders per cycle
-     * @param completedCycles cycles already completed
-     * @param lastInspectionResult most recent result, or an empty string
-     */
+    /** Restores a ride with its saved cycle count and inspection state. */
     Ride(String id, String name, int batchCapacity, int completedCycles,
-         String lastInspectionResult) {
+         InspectionStatus inspection) {
         super(id, name, batchCapacity, completedCycles);
-        this.inspection = new InspectionStatus(lastInspectionResult);
+        this.inspection = inspection;
     }
 
     /** Refuses to run while under inspection or when nobody is waiting. */
@@ -44,8 +36,8 @@ public final class Ride extends Attraction implements Inspectable {
 
     /** {@inheritDoc} */
     @Override
-    public boolean beginInspection() {
-        return inspection.begin(getName());
+    public boolean beginInspection(Staff inspector) {
+        return inspection.begin(getName(), inspector);
     }
 
     /** {@inheritDoc} */
@@ -62,7 +54,17 @@ public final class Ride extends Attraction implements Inspectable {
 
     /** {@inheritDoc} */
     @Override
-    public String getLastInspectionResult() {
-        return inspection.getLastResult();
+    public InspectionRecord getLastInspection() {
+        return inspection.getLastInspection();
+    }
+
+    /** Returns the current inspector ID, or an empty string if unavailable. */
+    String getActiveInspectorId() {
+        return inspection.getActiveInspectorId();
+    }
+
+    /** Returns the current inspector name, or an empty string if unavailable. */
+    String getActiveInspectorName() {
+        return inspection.getActiveInspectorName();
     }
 }

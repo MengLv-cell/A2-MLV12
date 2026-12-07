@@ -3,38 +3,50 @@
  */
 final class InspectionStatus {
     private boolean underInspection;
-    private String lastResult;
+    private String activeInspectorId;
+    private String activeInspectorName;
+    private InspectionRecord lastInspection;
 
     /** Creates an open facility with no recorded inspection. */
     InspectionStatus() {
-        this("");
+        this(false, "", "", null);
     }
 
-    /**
-     * Creates an open facility with its last inspection result restored.
-     *
-     * @param lastResult recorded result, or an empty string if never inspected
-     */
-    InspectionStatus(String lastResult) {
-        if (lastResult == null || (!lastResult.isEmpty() && lastResult.isBlank())) {
-            throw new IllegalArgumentException("Invalid last inspection result.");
+    /** Restores the current inspection state and the latest completed record. */
+    InspectionStatus(boolean underInspection, String activeInspectorId,
+                     String activeInspectorName, InspectionRecord lastInspection) {
+        InspectionRecord.validateInspector(activeInspectorId, activeInspectorName);
+        if (!underInspection && !activeInspectorId.isEmpty()) {
+            throw new IllegalArgumentException("An open facility cannot have an active inspector.");
         }
-        this.lastResult = lastResult.strip();
+
+        this.underInspection = underInspection;
+        this.activeInspectorId = activeInspectorId;
+        this.activeInspectorName = activeInspectorName;
+        this.lastInspection = lastInspection;
     }
 
-    /**
-     * Closes the facility for inspection.
-     *
-     * @return true if the inspection started, or false if one was already underway
-     */
-    boolean begin(String facilityName) {
+    /** Closes the facility and captures the details of the employee starting the inspection. */
+    boolean begin(String facilityName, Staff inspector) {
+        if (inspector != null && !inspector.isOnDuty()) {
+            System.out.println("[INSPECTION] Refused: " + inspector.getName() + " is off duty.");
+            return false;
+        }
         if (underInspection) {
             System.out.println("[INSPECTION] " + facilityName + " is already closed for inspection.");
             return false;
         }
 
         underInspection = true;
+        if (inspector != null) {
+            activeInspectorId = inspector.getId();
+            activeInspectorName = inspector.getName();
+        }
+
         System.out.println("[INSPECTION] " + facilityName + " is CLOSED for inspection.");
+        if (!activeInspectorId.isEmpty()) {
+            System.out.println("[INSPECTION] Inspector: " + activeInspectorName);
+        }
         return true;
     }
 
@@ -43,13 +55,13 @@ final class InspectionStatus {
         if (!underInspection) {
             throw new IllegalStateException(facilityName + " has no inspection in progress.");
         }
-        if (result == null || result.isBlank()) {
-            throw new IllegalArgumentException("Inspection result must not be blank.");
-        }
 
-        lastResult = result.strip();
+        lastInspection = new InspectionRecord(activeInspectorId, activeInspectorName, result);
         underInspection = false;
-        System.out.println("[INSPECTION] " + facilityName + " is OPEN. Result: " + lastResult);
+        activeInspectorId = "";
+        activeInspectorName = "";
+        System.out.println("[INSPECTION] " + facilityName + " is OPEN. Result: "
+                + lastInspection.getResult());
     }
 
     /** Returns whether the facility is closed for inspection. */
@@ -57,8 +69,18 @@ final class InspectionStatus {
         return underInspection;
     }
 
-    /** Returns the result, or an empty string before the first inspection. */
-    String getLastResult() {
-        return lastResult;
+    /** Returns the current inspector ID, or an empty string if unavailable. */
+    String getActiveInspectorId() {
+        return activeInspectorId;
+    }
+
+    /** Returns the current inspector name, or an empty string if unavailable. */
+    String getActiveInspectorName() {
+        return activeInspectorName;
+    }
+
+    /** Returns the latest completed record, or null if none exists. */
+    InspectionRecord getLastInspection() {
+        return lastInspection;
     }
 }

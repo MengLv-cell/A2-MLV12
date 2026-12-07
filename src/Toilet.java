@@ -37,8 +37,8 @@ public final class Toilet implements Inspectable {
 
     /** {@inheritDoc} */
     @Override
-    public boolean beginInspection() {
-        return inspection.begin(location + " toilet");
+    public boolean beginInspection(Staff inspector) {
+        return inspection.begin(location + " toilet", inspector);
     }
 
     /** {@inheritDoc} */
@@ -55,8 +55,8 @@ public final class Toilet implements Inspectable {
 
     /** {@inheritDoc} */
     @Override
-    public String getLastInspectionResult() {
-        return inspection.getLastResult();
+    public InspectionRecord getLastInspection() {
+        return inspection.getLastInspection();
     }
 
     /** Displays the location and current access status. */
@@ -65,7 +65,3 @@ public final class Toilet implements Inspectable {
         return "Toilet[location=" + location + ", open=" + !isUnderInspection() + "]";
     }
 }
-
-
-
-

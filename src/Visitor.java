@@ -2,7 +2,7 @@
  * Represents a park visitor with a hometown and a stable ID.
  */
 public final class Visitor extends Person implements Comparable<Visitor> {
-    private final String homeTown;
+    private String homeTown;
 
     /**
      * Creates a visitor with validated personal details and a hometown.
@@ -20,6 +20,11 @@ public final class Visitor extends Person implements Comparable<Visitor> {
     /** Returns the visitor's hometown. */
     public String getHomeTown() {
         return homeTown;
+    }
+
+    /** Updates the hometown after checking that it is not blank. */
+    public void setHomeTown(String homeTown) {
+        this.homeTown = requireText(homeTown, "Hometown");
     }
 
     /** Sorts visitors by age, using ID to break ties. */

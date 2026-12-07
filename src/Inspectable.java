@@ -7,7 +7,12 @@ public interface Inspectable {
      *
      * @return true if the inspection started, or false if one is already underway
      */
-    boolean beginInspection();
+    default boolean beginInspection() {
+        return beginInspection(null);
+    }
+
+    /** Closes the facility for an on-duty employee, or without an identified employee if null is supplied. Returns false if an inspection is already in progress or the employee is off duty. */
+    boolean beginInspection(Staff inspector);
 
     /**
      * Records the result, ends the inspection and reopens the object.
@@ -20,7 +25,11 @@ public interface Inspectable {
     boolean isUnderInspection();
 
     /** Returns the most recent result, or an empty string before the first inspection. */
-    String getLastInspectionResult();
+    default String getLastInspectionResult() {
+        InspectionRecord record = getLastInspection();
+        return record == null ? "" : record.getResult();
+    }
+
+    /** Returns the latest completed inspection record, or null if none exists. */
+    InspectionRecord getLastInspection();
 }
-
-

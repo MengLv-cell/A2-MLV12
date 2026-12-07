@@ -3,8 +3,8 @@
  */
 public abstract class Person {
     private final String id;
-    private final String name;
-    private final int age;
+    private String name;
+    private int age;
 
     /**
      * Creates a person with a valid ID, name and age.
@@ -18,13 +18,9 @@ public abstract class Person {
         if (id == null || !id.matches("[0-9]+")) {
             throw new IllegalArgumentException("ID must contain digits only.");
         }
-        if (age < 0 || age > 130) {
-            throw new IllegalArgumentException("Age must be between 0 and 130.");
-        }
-
         this.id = id;
         this.name = requireText(name, "Name");
-        this.age = age;
+        this.age = requireAge(age);
     }
 
     /** Returns the ID, including any leading zeroes. */
@@ -39,6 +35,23 @@ public abstract class Person {
 
     /** Returns the person's age in years. */
     public int getAge() {
+        return age;
+    }
+
+    /** Updates the name after checking that it contains visible characters. */
+    public void setName(String name) {
+        this.name = requireText(name, "Name");
+    }
+
+    /** Updates the age after checking that it is between 0 and 130. */
+    public void setAge(int age) {
+        this.age = requireAge(age);
+    }
+
+    private static int requireAge(int age) {
+        if (age < 0 || age > 130) {
+            throw new IllegalArgumentException("Age must be between 0 and 130.");
+        }
         return age;
     }
 

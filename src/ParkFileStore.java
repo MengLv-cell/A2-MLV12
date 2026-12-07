@@ -13,15 +13,10 @@ import java.util.List;
  * Saves a park snapshot to a UTF-8 text file and restores it into a new park.
  */
 public final class ParkFileStore {
-    private static final String HEADER = "THEME_PARK_V1";
+    private static final String LEGACY_HEADER = "THEME_PARK_V1";
+    private static final String HEADER = "THEME_PARK_V2";
 
-    /**
-     * Saves a park snapshot taken between cycles and inspections.
-     *
-     * @param park park whose attractions will be saved
-     * @param file backup destination in an existing directory
-     * @return true if the backup was written successfully
-     */
+    /** Writes a V2 park snapshot between operating cycles, including rides closed for inspection. Returns true if the file was saved. */
     public boolean save(ThemePark park, Path file) {
         Path destination = file.toAbsolutePath();
         Path stagingFile = null;
@@ -38,7 +33,6 @@ public final class ParkFileStore {
                 }
             }
 
-            // Replace the destination only after the new snapshot has been written.
             Files.move(stagingFile, destination, StandardCopyOption.REPLACE_EXISTING);
 
             System.out.println("[SAVE] Wrote " + (rows.size() - 1)
@@ -59,19 +53,16 @@ public final class ParkFileStore {
         }
     }
 
-    /**
-     * Loads a snapshot, reporting malformed records and keeping recoverable data.
-     *
-     * @param file backup to read
-     * @return a fresh park containing the successfully restored records
-     */
+    /** Reads a V1 or V2 snapshot into a new park. Reports malformed records and restores the remaining valid data. */
     public ThemePark load(Path file) {
         ThemePark restored = new ThemePark();
         int accepted = 0;
         int skipped = 0;
 
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            if (!HEADER.equals(reader.readLine())) {
+            String header = reader.readLine();
+            boolean legacy = LEGACY_HEADER.equals(header);
+            if (!legacy && !HEADER.equals(header)) {
                 System.out.println("[LOAD] Invalid or missing backup header: " + file);
                 return restored;
             }
@@ -82,8 +73,7 @@ public final class ParkFileStore {
                 lineNumber++;
 
                 try {
-                    // Keep trailing empty fields so an unassigned operator can be restored.
-                    restoreRecord(restored, line.split("\t", -1));
+                    restoreRecord(restored, line.split("\t", -1), legacy);
                     accepted++;
                 } catch (IllegalArgumentException exception) {
                     skipped++;
@@ -115,7 +105,6 @@ public final class ParkFileStore {
             for (Visitor visitor : attraction.waitingSnapshot()) {
                 rows.add(visitorRow("QUEUE", attraction, visitor));
             }
-
             for (Visitor visitor : attraction.historySnapshot()) {
                 rows.add(visitorRow("HISTORY", attraction, visitor));
             }
@@ -126,15 +115,22 @@ public final class ParkFileStore {
     private String attractionRow(Attraction attraction) {
         String type;
         String lastInspection = "";
+        String inspectionFields = row("false", "", "", "", "");
 
         if (attraction instanceof Ride) {
             Ride ride = (Ride) attraction;
-            if (ride.isUnderInspection()) {
-                throw new IllegalArgumentException(
-                        "Finish the inspection before backing up " + ride.getId() + ".");
-            }
             type = "RIDE";
-            lastInspection = ride.getLastInspectionResult();
+            InspectionRecord record = ride.getLastInspection();
+            String lastInspectorId = "";
+            String lastInspectorName = "";
+            if (record != null) {
+                lastInspection = record.getResult();
+                lastInspectorId = record.getInspectorId();
+                lastInspectorName = record.getInspectorName();
+            }
+            inspectionFields = row(Boolean.toString(ride.isUnderInspection()),
+                    ride.getActiveInspectorId(), ride.getActiveInspectorName(),
+                    lastInspectorId, lastInspectorName);
         } else if (attraction instanceof Show) {
             type = "SHOW";
         } else {
@@ -146,12 +142,15 @@ public final class ParkFileStore {
                 Integer.toString(attraction.getBatchCapacity()),
                 Integer.toString(attraction.getCompletedCycles()), lastInspection);
 
-        Staff operator = attraction.getOperator();
+        return base + "\t" + operatorFields(attraction.getOperator()) + "\t" + inspectionFields;
+    }
+
+    private String operatorFields(Staff operator) {
         if (operator == null) {
-            return base + "\t" + row("", "", "", "", "");
+            return row("", "", "", "", "");
         }
 
-        return base + "\t" + row(operator.getId(), operator.getName(),
+        return row(operator.getId(), operator.getName(),
                 Integer.toString(operator.getAge()), operator.getRoleTitle(),
                 Boolean.toString(operator.isOnDuty()));
     }
@@ -171,11 +170,11 @@ public final class ParkFileStore {
         return String.join("\t", fields);
     }
 
-    private void restoreRecord(ThemePark park, String[] fields) {
+    private void restoreRecord(ThemePark park, String[] fields, boolean legacy) {
         switch (fields[0]) {
             case "RIDE":
             case "SHOW":
-                restoreAttraction(park, fields);
+                restoreAttraction(park, fields, legacy);
                 break;
             case "QUEUE":
             case "HISTORY":
@@ -186,17 +185,22 @@ public final class ParkFileStore {
         }
     }
 
-    private void restoreAttraction(ThemePark park, String[] fields) {
-        expectLength(fields, 11);
+    private void restoreAttraction(ThemePark park, String[] fields, boolean legacy) {
+        expectLength(fields, legacy ? 11 : 16);
         int capacity = Integer.parseInt(fields[3]);
         int completedCycles = Integer.parseInt(fields[4]);
 
         Attraction attraction;
         if (fields[0].equals("RIDE")) {
-            attraction = new Ride(fields[1], fields[2], capacity, completedCycles, fields[5]);
+            attraction = new Ride(fields[1], fields[2], capacity, completedCycles,
+                    restoreInspection(fields, legacy));
         } else {
             if (!fields[5].isEmpty()) {
                 throw new IllegalArgumentException("A show cannot have an inspection result.");
+            }
+            if (!legacy && (!"false".equals(fields[11]) || !fields[12].isEmpty()
+                    || !fields[13].isEmpty() || !fields[14].isEmpty() || !fields[15].isEmpty())) {
+                throw new IllegalArgumentException("A show cannot have an inspection state.");
             }
             attraction = new Show(fields[1], fields[2], capacity, completedCycles);
         }
@@ -208,6 +212,29 @@ public final class ParkFileStore {
         if (operator != null) {
             attraction.assignOperator(operator);
         }
+    }
+
+    private InspectionStatus restoreInspection(String[] fields, boolean legacy) {
+        String lastResult = fields[5];
+        if (legacy) {
+            InspectionRecord record = lastResult.isEmpty()
+                    ? null : new InspectionRecord("", "", lastResult);
+            return new InspectionStatus(false, "", "", record);
+        }
+
+        if (!"true".equals(fields[11]) && !"false".equals(fields[11])) {
+            throw new IllegalArgumentException("Inspection status must be true or false.");
+        }
+
+        InspectionRecord record = null;
+        if (!lastResult.isEmpty()) {
+            record = new InspectionRecord(fields[14], fields[15], lastResult);
+        } else if (!fields[14].isEmpty() || !fields[15].isEmpty()) {
+            throw new IllegalArgumentException("Inspector details have no completed outcome.");
+        }
+
+        return new InspectionStatus(Boolean.parseBoolean(fields[11]), fields[12], fields[13],
+                record);
     }
 
     private Staff restoreOperator(String[] fields) {
@@ -237,7 +264,6 @@ public final class ParkFileStore {
         if (attraction == null) {
             throw new IllegalArgumentException("Unknown attraction ID: " + fields[1]);
         }
-
         if (fields[0].equals("QUEUE")) {
             attraction.joinLine(visitor);
         } else {

@@ -2,7 +2,7 @@
  * Represents a park employee with a job title and a duty status.
  */
 public final class Staff extends Person {
-    private final String roleTitle;
+    private String roleTitle;
     private boolean onDuty;
 
     /**
@@ -30,6 +30,11 @@ public final class Staff extends Person {
         return roleTitle;
     }
 
+    /** Updates the job title after checking that it is not blank. */
+    public void setRoleTitle(String roleTitle) {
+        this.roleTitle = requireText(roleTitle, "Role title");
+    }
+
     /** Returns whether the employee is currently working. */
     public boolean isOnDuty() {
         return onDuty;
@@ -40,6 +45,7 @@ public final class Staff extends Person {
         this.onDuty = onDuty;
         System.out.println("[STAFF] " + getName() + " on duty: " + this.onDuty);
     }
+
     /**
      * Inspects a facility and runs a demonstration action while it is closed.
      *
@@ -55,15 +61,10 @@ public final class Staff extends Person {
         }
         String outcome = requireText(result, "Inspection result");
 
-        if (!onDuty) {
-            System.out.println("[INSPECTION] Refused: " + getName() + " is off duty.");
-            return false;
-        }
-        if (!target.beginInspection()) {
+        if (!target.beginInspection(this)) {
             return false;
         }
 
-        System.out.println("[INSPECTION] Inspector: " + getName());
         boolean completed = false;
         try {
             duringInspection.run();
