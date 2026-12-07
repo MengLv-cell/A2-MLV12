@@ -110,7 +110,11 @@ public abstract class Attraction {
         log(visitor.getName() + " joined at position " + waitingLine.size() + ".");
     }
 
-    /** Takes the first visitor, or returns null when the line is empty. */
+    /**
+     * Removes the visitor at the front of the waiting line.
+     *
+     * @return the first visitor, or {@code null} if the line is empty
+     */
     public Visitor takeNextVisitor() {
         Visitor next = waitingLine.poll();
         if (next == null) {
@@ -206,7 +210,11 @@ public abstract class Attraction {
         return admitted;
     }
 
-    /** Returns a type-specific reason for refusal, or null if the cycle is allowed. */
+    /**
+     * Applies the operating rules for this type of attraction.
+     *
+     * @return the reason the cycle is refused, or {@code null} if it may run
+     */
     protected abstract String typeSpecificRefusal();
 
     /** Lets subclass rules check whether anyone is waiting. */

@@ -169,8 +169,8 @@ public final class AssignmentTwo {
         System.out.println("\n========== PART 4 | Visit history ==========");
 
         Attraction show = new Show("S04", "Lantern Stage", 6);
-        Visitor alexPerth = new Visitor("0401", "Alex", 43, "Perth");
-        Visitor alexDarwin = new Visitor("0402", "Alex", 30, "Darwin");
+        Visitor alexPerth = new Visitor("0401", "Alex", 30, "Perth");
+        Visitor alexDarwin = new Visitor("0402", "Alex", 43, "Darwin");
         Visitor sam = new Visitor("0403", "Sam", 18, "Hobart");
 
         show.recordVisit(alexPerth);
@@ -182,17 +182,17 @@ public final class AssignmentTwo {
         check("Four visits are recorded, including the repeat visit",
                 show.getServedCount() == 4);
 
-        Visitor sameId = new Visitor("0401", "Alex", 43, "Perth");
+        Visitor sameId = new Visitor("0401", "Alex", 30, "Perth");
         check("History finds a separate visitor object with the same ID",
                 show.hasServed(sameId));
 
-        Visitor unknown = new Visitor("0499", "Alex", 43, "Perth");
+        Visitor unknown = new Visitor("0499", "Alex", 30, "Perth");
         check("Same name and age do not match a different ID",
                 !show.hasServed(unknown));
 
         List<Visitor> byAge = show.historyByAge();
-        check("Age order is 18, 30, 43, 43",
-                byAge.equals(List.of(sam, alexDarwin, alexPerth, alexPerth)));
+        check("Age order is 18, 30, 30, 43",
+                byAge.equals(List.of(sam, alexPerth, alexPerth, alexDarwin)));
 
         List<Visitor> byNameAndHomeTown = show.historyByNameAndHomeTown();
         check("Visitors named Alex are ordered by hometown",
