@@ -205,7 +205,7 @@ public final class AssignmentTwo {
         System.out.println("\n========== PART 5 | Operating cycles ==========");
 
         Ride ride = new Ride("R05", "Twin Rapids", 2);
-        Attraction show = new Show("S05", "Bird Theatre", 3);
+        Attraction show = new Show("S05", "Bird Theatre", 1);
         Staff rideOperator = new Staff("0101", "Tom Smith", 32, "Ride operator");
         Staff inspector = new Staff("0102", "Amy Lee", 28, "Safety inspector");
         Staff showOperator = new Staff("0103", "Jules Park", 34, "Show operator");
@@ -261,6 +261,7 @@ public final class AssignmentTwo {
         printCycleState("Ride after its second cycle and empty-queue attempt", ride);
 
         show.joinLine(second);
+        show.joinLine(third);
         printCycleState("Show before operation", show);
 
         int showRefused = show.runCycle();
@@ -268,22 +269,30 @@ public final class AssignmentTwo {
                 showRefused == Attraction.CYCLE_REFUSED
                         && show.getCompletedCycles() == 0
                         && show.getServedCount() == 0
-                        && show.waitingSnapshot().equals(List.of(second)));
+                        && show.waitingSnapshot().equals(List.of(second, third)));
 
         show.assignOperator(showOperator);
         int audience = show.runCycle();
-        check("The first performance serves its waiting visitor",
+        check("The first performance fills one seat and leaves the next visitor waiting",
                 audience == 1
                         && show.getCompletedCycles() == 1
-                        && show.waitingSnapshot().isEmpty()
+                        && show.waitingSnapshot().equals(List.of(third))
                         && show.historySnapshot().equals(List.of(second)));
+        printCycleState("Show after the first performance", show);
+
+        int nextAudience = show.runCycle();
+        check("The second performance serves the remaining visitor",
+                nextAudience == 1
+                        && show.getCompletedCycles() == 2
+                        && show.waitingSnapshot().isEmpty()
+                        && show.historySnapshot().equals(List.of(second, third)));
 
         int emptyPerformance = show.runCycle();
         check("An empty show adds a cycle and serves zero visitors",
                 emptyPerformance == 0
-                        && show.getCompletedCycles() == 2
-                        && show.historySnapshot().equals(List.of(second)));
-        printCycleState("Show after two performances", show);
+                        && show.getCompletedCycles() == 3
+                        && show.historySnapshot().equals(List.of(second, third)));
+        printCycleState("Show after three performances", show);
     }
 
     private static void demonstrateParkManagement() {
@@ -389,6 +398,7 @@ public final class AssignmentTwo {
         Path directory = Files.createTempDirectory("prog2004-park-");
         Path cleanBackup = directory.resolve("park.tsv");
         Path damagedBackup = directory.resolve("park-damaged.tsv");
+        Path continuedBackup = directory.resolve("park-continued.tsv");
 
         try {
             check("The park backup is saved", store.save(original, cleanBackup));
@@ -400,10 +410,12 @@ public final class AssignmentTwo {
             // Damage a separate copy so the clean backup remains available.
             List<String> damagedLines = Files.readAllLines(cleanBackup, StandardCharsets.UTF_8);
             damagedLines.add(2, "QUEUE\tR07\t7999\tInvalid Age\tbad\tPerth");
+            damagedLines.add(3, "QUEUE\tR07\t7998");
+            damagedLines.add(4, "QUEUE\tUNKNOWN\t7997\tCasey\t20\tPerth");
             Files.write(damagedBackup, damagedLines, StandardCharsets.UTF_8);
 
             ThemePark recovered = store.load(damagedBackup);
-            check("A damaged line is skipped and later valid records are restored",
+            check("Damaged lines are skipped and later valid records are restored",
                     sameParkSnapshot(original, recovered));
 
             ThemePark missing = store.load(directory.resolve("missing.tsv"));
@@ -428,7 +440,15 @@ public final class AssignmentTwo {
                     ride.getCompletedCycles() == 2
                             && ride.getServedCount() == 3
                             && ride.waitingSnapshot().equals(List.of(lee, alex)));
+
+            restoredRide.joinLine(lee);
+            restoredRide.removeOperator();
+            check("The continued park backup is saved", store.save(restored, continuedBackup));
+            ThemePark reloaded = store.load(continuedBackup);
+            check("A second restore keeps the new queue and unassigned operator",
+                    sameParkSnapshot(restored, reloaded));
         } finally {
+            Files.deleteIfExists(continuedBackup);
             Files.deleteIfExists(damagedBackup);
             Files.deleteIfExists(cleanBackup);
             Files.deleteIfExists(directory);
