@@ -445,6 +445,9 @@ public final class AssignmentTwo {
         show.joinLine(lee);
         showOperator.setOnDuty(false);
 
+        int originalServedSeats = original.countAllSeats();
+        int originalDistinctVisitors = original.countDistinctVisitors();
+
         ParkFileStore store = new ParkFileStore();
         Path directory = Files.createTempDirectory("prog2004-park-");
         Path cleanBackup = directory.resolve("park.tsv");
@@ -460,6 +463,20 @@ public final class AssignmentTwo {
             ThemePark restored = store.load(cleanBackup);
             check("The restored park matches all saved fields and visitor order",
                     sameParkSnapshot(original, restored));
+
+            int restoredServedSeats = restored.countAllSeats();
+            int restoredDistinctVisitors = restored.countDistinctVisitors();
+
+            System.out.println("[VERIFY] Before backup: served seats = " + originalServedSeats
+                    + ", distinct visitors = " + originalDistinctVisitors);
+            System.out.println("[VERIFY] After restore: served seats = " + restoredServedSeats
+                    + ", distinct visitors = " + restoredDistinctVisitors);
+
+            check("The restored park preserves service and distinct visitor totals",
+                    originalServedSeats == 4
+                            && originalDistinctVisitors == 2
+                            && restoredServedSeats == originalServedSeats
+                            && restoredDistinctVisitors == originalDistinctVisitors);
 
             List<String> damagedLines = Files.readAllLines(cleanBackup, StandardCharsets.UTF_8);
             damagedLines.add(2, "QUEUE\tR07\t7999\tInvalid Age\tbad\tPerth");
@@ -527,6 +544,7 @@ public final class AssignmentTwo {
             Files.deleteIfExists(directory);
         }
     }
+
 
     private static void checkLegacyBackup(ParkFileStore store, Path legacyBackup)
             throws IOException {

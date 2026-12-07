@@ -16,7 +16,13 @@ public final class ParkFileStore {
     private static final String LEGACY_HEADER = "THEME_PARK_V1";
     private static final String HEADER = "THEME_PARK_V2";
 
-    /** Writes a V2 park snapshot between operating cycles, including rides closed for inspection. Returns true if the file was saved. */
+    /**
+     * Saves a V2 park snapshot between operating cycles.
+     * A ride can be saved while it is closed for inspection.
+     * @param park park whose attractions will be saved
+     * @param file backup destination in an existing directory
+     * @return true if the backup was written successfully
+     */
     public boolean save(ThemePark park, Path file) {
         Path destination = file.toAbsolutePath();
         Path stagingFile = null;
@@ -53,7 +59,11 @@ public final class ParkFileStore {
         }
     }
 
-    /** Reads a V1 or V2 snapshot into a new park. Reports malformed records and restores the remaining valid data. */
+    /**
+     * Loads a V1 or V2 snapshot and reports malformed records.
+     * @param file backup file to read
+     * @return a new park containing the successfully restored records
+     */
     public ThemePark load(Path file) {
         ThemePark restored = new ThemePark();
         int accepted = 0;

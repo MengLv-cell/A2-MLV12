@@ -11,7 +11,12 @@ public interface Inspectable {
         return beginInspection(null);
     }
 
-    /** Closes the facility for an on-duty employee, or without an identified employee if null is supplied. Returns false if an inspection is already in progress or the employee is off duty. */
+    /**
+     * Closes the facility and starts an inspection.
+     * @param inspector on-duty employee, or null when the inspector is unknown
+     * @return true if the inspection starts, or false if an inspection is
+     *         already in progress or the employee is off duty
+     */
     boolean beginInspection(Staff inspector);
 
     /**
