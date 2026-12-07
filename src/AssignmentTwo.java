@@ -367,7 +367,7 @@ public final class AssignmentTwo {
         inspector.performInspection(ride, "Track checked",
                 () -> System.out.println("[DEMO] Checking the ride before backup."));
 
-        Visitor repeatVisitor = new Visitor("0701", "Méi, Lin", 38, "桂林");
+        Visitor repeatVisitor = new Visitor("0701", "Méi, Lin", 38, "Guilin");
         Visitor alex = new Visitor("0702", "Alex", 20, "Perth");
         Visitor lee = new Visitor("0703", "Lee", 27, "Darwin");
 
